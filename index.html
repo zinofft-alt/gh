@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="بروفيلات QC">
+<meta name="theme-color" content="#1a1a2e">
+<title>مراقبة جودة البروفيلات</title>
+<link rel="manifest" href="manifest.json">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --bg: #0f0f1a;
+    --surface: #1a1a2e;
+    --surface2: #222240;
+    --accent: #4f8ef7;
+    --accent2: #7c5cfc;
+    --gold: #f0a500;
+    --text: #f0f0f8;
+    --text2: #9090b8;
+    --text3: #5555778;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(79,142,247,0.3);
+    --danger: #f75454;
+    --success: #3dd68c;
+    --radius: 14px;
+    --radius-sm: 9px;
+    --shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; overflow:hidden; }
+  
+  /* ===== APP SHELL ===== */
+  #app { height:100dvh; display:flex; flex-direction:column; }
+  
+  /* ===== HEADER ===== */
+  .header {
+    background:var(--surface);
+    border-bottom:1px solid var(--border);
+    padding:env(safe-area-inset-top,0) 0 0;
+    flex-shrink:0;
+    backdrop-filter:blur(20px);
+  }
+  .header-inner {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 16px;
+  }
+  .header-title { display:flex; align-items:center; gap:10px; }
+  .header-icon {
+    width:34px; height:34px; border-radius:9px;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    display:flex; align-items:center; justify-content:center;
+    font-size:18px;
+  }
+  .header h1 { font-size:18px; font-weight:700; letter-spacing:-0.3px; }
+  .header-count {
+    font-size:12px; color:var(--text2);
+    background:var(--surface2);
+    padding:3px 10px; border-radius:20px;
+    border:1px solid var(--border);
+  }
+  
+  /* ===== SEARCH ===== */
+  .search-bar {
+    padding:0 16px 12px;
+    position:relative;
+  }
+  .search-bar input {
+    width:100%;
+    background:var(--surface2);
+    border:1px solid var(--border);
+    border-radius:var(--radius-sm);
+    color:var(--text);
+    font-size:15px;
+    padding:10px 14px 10px 40px;
+    outline:none;
+    font-family:inherit;
+    direction:rtl;
+  }
+  .search-bar input::placeholder { color:var(--text2); }
+  .search-bar input:focus { border-color:var(--border2); }
+  .search-icon {
+    position:absolute; left:28px; top:50%; transform:translateY(-50%);
+    color:var(--text2); font-size:16px; pointer-events:none;
+  }
+  
+  /* ===== SCREENS ===== */
+  .screen { display:none; flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  .screen.active { display:flex; flex-direction:column; }
+  
+  /* ===== LIST SCREEN ===== */
+  #screen-list {}
+  .list-empty {
+    flex:1; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:16px;
+    padding:40px 24px; text-align:center;
+  }
+  .empty-icon { font-size:72px; opacity:0.2; }
+  .empty-title { font-size:20px; font-weight:600; color:var(--text); }
+  .empty-sub { font-size:15px; color:var(--text2); line-height:1.5; }
+  .btn-primary {
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    color:#fff; border:none; border-radius:var(--radius);
+    padding:13px 28px; font-size:16px; font-weight:600;
+    cursor:pointer; font-family:inherit;
+    box-shadow:0 4px 16px rgba(79,142,247,0.4);
+    display:flex; align-items:center; gap:8px;
+  }
+  
+  .profile-list { padding:12px 16px; display:flex; flex-direction:column; gap:10px; }
+  .profile-card {
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:14px;
+    display:flex; align-items:center; gap:14px;
+    cursor:pointer; transition:all 0.15s;
+    position:relative; overflow:hidden;
+  }
+  .profile-card:active { transform:scale(0.98); background:var(--surface2); }
+  .profile-card::before {
+    content:''; position:absolute; right:0; top:0; bottom:0;
+    width:3px;
+    background:linear-gradient(to bottom,var(--accent),var(--accent2));
+    border-radius:0 var(--radius) var(--radius) 0;
+  }
+  .card-img {
+    width:62px; height:62px; border-radius:10px;
+    object-fit:cover; flex-shrink:0;
+    background:var(--surface2);
+    border:1px solid var(--border);
+  }
+  .card-img-placeholder {
+    width:62px; height:62px; border-radius:10px;
+    background:var(--surface2);
+    border:1px solid var(--border);
+    display:flex; align-items:center; justify-content:center;
+    font-size:26px; flex-shrink:0;
+  }
+  .card-info { flex:1; min-width:0; }
+  .card-name { font-size:16px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-bottom:4px; }
+  .card-ref { font-size:13px; color:var(--accent); display:flex; align-items:center; gap:4px; margin-bottom:3px; }
+  .card-date { font-size:12px; color:var(--text2); }
+  .card-arrow { color:var(--text2); font-size:14px; flex-shrink:0; }
+  .card-notes-badge {
+    position:absolute; top:10px; left:12px;
+    font-size:10px; color:var(--gold);
+    background:rgba(240,165,0,0.15);
+    padding:2px 7px; border-radius:20px;
+    border:1px solid rgba(240,165,0,0.3);
+  }
+  
+  /* ===== FAB ===== */
+  .fab {
+    position:fixed; bottom:calc(24px + env(safe-area-inset-bottom,0px)); left:20px;
+    width:58px; height:58px; border-radius:50%;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    border:none; color:#fff; font-size:28px; cursor:pointer;
+    box-shadow:0 6px 20px rgba(79,142,247,0.5);
+    display:flex; align-items:center; justify-content:center;
+    transition:transform 0.15s;
+    z-index:10;
+  }
+  .fab:active { transform:scale(0.9); }
+  
+  /* ===== ADD/DETAIL SCREEN ===== */
+  #screen-add, #screen-detail {
+    padding-bottom: calc(30px + env(safe-area-inset-bottom,0px));
+  }
+  .screen-header {
+    display:flex; align-items:center; gap:12px;
+    padding:14px 16px;
+    background:var(--surface);
+    border-bottom:1px solid var(--border);
+    flex-shrink:0;
+  }
+  .back-btn {
+    background:var(--surface2); border:1px solid var(--border);
+    color:var(--accent); border-radius:var(--radius-sm);
+    padding:8px 14px; font-size:15px; cursor:pointer;
+    font-family:inherit; display:flex; align-items:center; gap:6px;
+  }
+  .back-btn:active { opacity:0.7; }
+  .screen-title { font-size:17px; font-weight:700; flex:1; }
+  
+  .form-body { padding:16px; display:flex; flex-direction:column; gap:14px; }
+  
+  /* صورة البروفيل */
+  .photo-zone {
+    background:var(--surface);
+    border:2px dashed var(--border2);
+    border-radius:var(--radius);
+    min-height:200px;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    gap:10px; cursor:pointer; position:relative; overflow:hidden;
+  }
+  .photo-zone img {
+    width:100%; height:100%; object-fit:cover;
+    position:absolute; top:0; left:0; border-radius:calc(var(--radius) - 2px);
+  }
+  .photo-zone-overlay {
+    position:relative; z-index:1;
+    display:flex; flex-direction:column; align-items:center; gap:8px;
+  }
+  .photo-zone.has-photo .photo-zone-overlay {
+    background:rgba(0,0,0,0.55); padding:10px 18px; border-radius:var(--radius-sm);
+  }
+  .photo-icon { font-size:48px; opacity:0.4; }
+  .photo-label { font-size:15px; color:var(--text2); text-align:center; }
+  .photo-btns { display:flex; gap:10px; margin-top:4px; }
+  .photo-btn {
+    background:var(--accent); color:#fff; border:none;
+    border-radius:var(--radius-sm); padding:9px 18px;
+    font-size:14px; font-weight:600; cursor:pointer;
+    font-family:inherit; display:flex; align-items:center; gap:6px;
+  }
+  .photo-btn.secondary {
+    background:var(--surface2); color:var(--text);
+    border:1px solid var(--border);
+  }
+  #file-input, #camera-input { display:none; }
+  
+  /* حقول النموذج */
+  .field-group {
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    overflow:hidden;
+  }
+  .field {
+    display:flex; align-items:center; gap:12px;
+    padding:13px 16px;
+    border-bottom:1px solid var(--border);
+  }
+  .field:last-child { border-bottom:none; }
+  .field-icon { font-size:18px; width:24px; text-align:center; flex-shrink:0; }
+  .field-inner { flex:1; display:flex; flex-direction:column; gap:2px; }
+  .field-label { font-size:11px; color:var(--text2); font-weight:500; }
+  .field input, .field textarea {
+    background:transparent; border:none; outline:none;
+    color:var(--text); font-size:16px; font-family:inherit;
+    width:100%; direction:rtl;
+  }
+  .field textarea { resize:none; height:70px; line-height:1.5; padding-top:2px; }
+  .field input::placeholder, .field textarea::placeholder { color:rgba(144,144,184,0.5); }
+  .field-required { color:var(--danger); font-size:11px; }
+  
+  .date-field {
+    background:var(--surface2); padding:12px 16px;
+    border-radius:var(--radius); border:1px solid var(--border);
+    display:flex; align-items:center; gap:10px; color:var(--text2);
+    font-size:14px;
+  }
+  
+  /* زر الحفظ */
+  .save-btn {
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    color:#fff; border:none; border-radius:var(--radius);
+    padding:15px; font-size:17px; font-weight:700;
+    cursor:pointer; font-family:inherit; width:100%;
+    box-shadow:0 4px 16px rgba(79,142,247,0.4);
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    transition:opacity 0.15s;
+  }
+  .save-btn:disabled { opacity:0.4; cursor:not-allowed; }
+  .save-btn:active:not(:disabled) { opacity:0.85; }
+  
+  /* ===== DETAIL SCREEN ===== */
+  .detail-photo {
+    width:100%; max-height:260px; object-fit:contain;
+    background:var(--surface);
+  }
+  .detail-photo-placeholder {
+    width:100%; height:200px; background:var(--surface);
+    display:flex; align-items:center; justify-content:center;
+    font-size:64px; opacity:0.2;
+  }
+  .detail-body { padding:16px; display:flex; flex-direction:column; gap:14px; }
+  .detail-card {
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    overflow:hidden;
+  }
+  .detail-row {
+    display:flex; align-items:flex-start; gap:12px;
+    padding:13px 16px;
+    border-bottom:1px solid var(--border);
+  }
+  .detail-row:last-child { border-bottom:none; }
+  .detail-row-icon { font-size:18px; width:24px; text-align:center; flex-shrink:0; padding-top:1px; }
+  .detail-row-content { flex:1; }
+  .detail-row-label { font-size:11px; color:var(--text2); margin-bottom:3px; }
+  .detail-row-value { font-size:16px; color:var(--text); line-height:1.4; }
+  .ref-badge {
+    display:inline-flex; align-items:center; gap:4px;
+    background:rgba(79,142,247,0.15); color:var(--accent);
+    padding:3px 10px; border-radius:20px;
+    font-size:14px; font-weight:600;
+    border:1px solid rgba(79,142,247,0.3);
+  }
+  .action-btns { display:flex; gap:10px; }
+  .edit-btn {
+    flex:1; background:var(--surface2);
+    border:1px solid var(--border2); color:var(--accent);
+    border-radius:var(--radius); padding:13px;
+    font-size:15px; font-weight:600; cursor:pointer; font-family:inherit;
+    display:flex; align-items:center; justify-content:center; gap:6px;
+  }
+  .delete-btn {
+    flex:1; background:rgba(247,84,84,0.1);
+    border:1px solid rgba(247,84,84,0.3); color:var(--danger);
+    border-radius:var(--radius); padding:13px;
+    font-size:15px; font-weight:600; cursor:pointer; font-family:inherit;
+    display:flex; align-items:center; justify-content:center; gap:6px;
+  }
+  .edit-btn:active { opacity:0.7; }
+  .delete-btn:active { opacity:0.7; }
+  
+  /* ===== MODAL / TOAST ===== */
+  .modal-overlay {
+    display:none; position:fixed; inset:0; z-index:100;
+    background:rgba(0,0,0,0.7); backdrop-filter:blur(4px);
+    align-items:flex-end; justify-content:center;
+  }
+  .modal-overlay.open { display:flex; }
+  .modal {
+    background:var(--surface);
+    border-radius:var(--radius) var(--radius) 0 0;
+    border:1px solid var(--border);
+    padding:24px 20px;
+    width:100%; max-width:480px;
+    padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));
+    animation:slideUp 0.25s ease;
+  }
+  @keyframes slideUp { from{transform:translateY(40px);opacity:0} to{transform:translateY(0);opacity:1} }
+  .modal h3 { font-size:18px; font-weight:700; margin-bottom:10px; }
+  .modal p { color:var(--text2); font-size:15px; line-height:1.5; margin-bottom:20px; }
+  .modal-btns { display:flex; gap:10px; }
+  .modal-cancel {
+    flex:1; background:var(--surface2); border:1px solid var(--border);
+    color:var(--text); border-radius:var(--radius); padding:13px;
+    font-size:16px; cursor:pointer; font-family:inherit;
+  }
+  .modal-confirm {
+    flex:1; background:var(--danger); border:none;
+    color:#fff; border-radius:var(--radius); padding:13px;
+    font-size:16px; font-weight:700; cursor:pointer; font-family:inherit;
+  }
+  
+  .toast {
+    position:fixed; bottom:calc(30px + env(safe-area-inset-bottom,0px));
+    left:50%; transform:translateX(-50%) translateY(80px);
+    background:var(--success); color:#fff;
+    padding:12px 24px; border-radius:var(--radius);
+    font-size:15px; font-weight:600; z-index:200;
+    transition:transform 0.3s ease, opacity 0.3s ease;
+    opacity:0; pointer-events:none; white-space:nowrap;
+    box-shadow:var(--shadow);
+  }
+  .toast.show { transform:translateX(-50%) translateY(0); opacity:1; }
+  .toast.error { background:var(--danger); }
+
+  .install-banner {
+    background:linear-gradient(135deg,rgba(79,142,247,0.15),rgba(124,92,252,0.15));
+    border:1px solid var(--border2);
+    border-radius:var(--radius); margin:12px 16px 0;
+    padding:12px 14px;
+    display:flex; align-items:center; gap:12px;
+    flex-shrink:0;
+  }
+  .install-icon { font-size:24px; flex-shrink:0; }
+  .install-text { flex:1; }
+  .install-text strong { font-size:14px; display:block; margin-bottom:2px; }
+  .install-text span { font-size:12px; color:var(--text2); }
+  .install-close { color:var(--text2); font-size:20px; cursor:pointer; padding:4px; }
+
+  /* ===== SCROLLBAR ===== */
+  ::-webkit-scrollbar { width:0; }
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ======= LIST SCREEN ======= -->
+  <div id="screen-list" class="screen active" style="flex-direction:column;">
+
+    <div class="header">
+      <div class="header-inner">
+        <div class="header-title">
+          <div class="header-icon">⬡</div>
+          <div>
+            <h1>بروفيلات الألمنيوم</h1>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button onclick="exportToExcel()" id="export-btn" title="تصدير Excel" style="background:rgba(61,214,140,0.15);border:1px solid rgba(61,214,140,0.35);color:#3dd68c;border-radius:9px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:5px;">
+            📊 Excel
+          </button>
+          <span class="header-count" id="count-badge">0 بروفيل</span>
+        </div>
+      </div>
+      <div class="search-bar">
+        <input type="search" id="search-input" placeholder="بحث بالاسم أو رقم المرجع..." autocomplete="off">
+        <span class="search-icon">🔍</span>
+      </div>
+    </div>
+
+    <div id="install-banner" class="install-banner" style="display:none;">
+      <span class="install-icon">📲</span>
+      <div class="install-text">
+        <strong>ثبّت التطبيق على شاشتك الرئيسية</strong>
+        <span>اضغط على 🔗 ثم "Add to Home Screen"</span>
+      </div>
+      <span class="install-close" onclick="document.getElementById('install-banner').style.display='none'">✕</span>
+    </div>
+
+    <div id="list-content" class="screen active profile-list"></div>
+
+    <div id="empty-state" class="list-empty" style="display:none;">
+      <div class="empty-icon">⬡</div>
+      <div class="empty-title">لا توجد بروفيلات بعد</div>
+      <div class="empty-sub">ابدأ بإضافة أول بروفيل<br>اضغط على زر + في الأسفل</div>
+      <button class="btn-primary" onclick="showAddScreen()">
+        <span>+</span> إضافة بروفيل جديد
+      </button>
+    </div>
+
+    <button class="fab" onclick="showAddScreen()" title="إضافة بروفيل">+</button>
+  </div>
+
+  <!-- ======= ADD SCREEN ======= -->
+  <div id="screen-add" class="screen">
+    <div class="screen-header">
+      <button class="back-btn" onclick="showListScreen()">→ رجوع</button>
+      <span class="screen-title" id="add-title">إضافة بروفيل جديد</span>
+    </div>
+
+    <div class="form-body">
+
+      <!-- منطقة الصورة -->
+      <div class="photo-zone" id="photo-zone" onclick="triggerPhotoMenu()">
+        <div class="photo-zone-overlay" id="photo-overlay">
+          <div class="photo-icon">📷</div>
+          <div class="photo-label">اضغط لالتقاط أو اختيار صورة<br>البروفيل</div>
+          <div class="photo-btns">
+            <button class="photo-btn" onclick="event.stopPropagation(); openCamera()">
+              📸 كاميرا
+            </button>
+            <button class="photo-btn secondary" onclick="event.stopPropagation(); openGallery()">
+              🖼 مكتبة
+            </button>
+          </div>
+        </div>
+      </div>
+      <input type="file" id="camera-input" accept="image/*" capture="environment">
+      <input type="file" id="file-input" accept="image/*">
+
+      <!-- حقول البيانات -->
+      <div class="field-group">
+        <div class="field">
+          <span class="field-icon">🏷</span>
+          <div class="field-inner">
+            <label class="field-label">اسم البروفيل <span class="field-required">*</span></label>
+            <input type="text" id="input-name" placeholder="مثال: بروفيل باب فردي" autocomplete="off">
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-icon">#️⃣</span>
+          <div class="field-inner">
+            <label class="field-label">رقم المرجع <span class="field-required">*</span></label>
+            <input type="text" id="input-ref" placeholder="مثال: ALU-2024-001" autocomplete="off">
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-icon">📝</span>
+          <div class="field-inner">
+            <label class="field-label">ملاحظات الجودة (اختياري)</label>
+            <textarea id="input-notes" placeholder="مثال: سماكة الجدار 1.5mm، جودة A..."></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- التاريخ -->
+      <div class="date-field">
+        <span>📅</span>
+        <span id="auto-date"></span>
+        <span style="margin-right:auto;font-size:12px;color:var(--text2);">يُحدَّد تلقائياً</span>
+      </div>
+
+      <button class="save-btn" id="save-btn" onclick="saveProfile()">
+        ✓ حفظ البروفيل
+      </button>
+    </div>
+  </div>
+
+  <!-- ======= DETAIL SCREEN ======= -->
+  <div id="screen-detail" class="screen">
+    <div class="screen-header">
+      <button class="back-btn" onclick="showListScreen()">→ رجوع</button>
+      <span class="screen-title" id="detail-title">تفاصيل البروفيل</span>
+    </div>
+
+    <img id="detail-img" class="detail-photo" style="display:none;">
+    <div id="detail-img-placeholder" class="detail-photo-placeholder">⬡</div>
+
+    <div class="detail-body">
+      <div class="detail-card">
+        <div class="detail-row">
+          <span class="detail-row-icon">🏷</span>
+          <div class="detail-row-content">
+            <div class="detail-row-label">اسم البروفيل</div>
+            <div class="detail-row-value" id="d-name">—</div>
+          </div>
+        </div>
+        <div class="detail-row">
+          <span class="detail-row-icon">#️⃣</span>
+          <div class="detail-row-content">
+            <div class="detail-row-label">رقم المرجع</div>
+            <div class="detail-row-value">
+              <span class="ref-badge" id="d-ref">—</span>
+            </div>
+          </div>
+        </div>
+        <div class="detail-row">
+          <span class="detail-row-icon">📅</span>
+          <div class="detail-row-content">
+            <div class="detail-row-label">تاريخ الإضافة</div>
+            <div class="detail-row-value" id="d-date">—</div>
+          </div>
+        </div>
+        <div class="detail-row" id="d-notes-row">
+          <span class="detail-row-icon">📝</span>
+          <div class="detail-row-content">
+            <div class="detail-row-label">ملاحظات الجودة</div>
+            <div class="detail-row-value" id="d-notes">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="action-btns">
+        <button class="edit-btn" onclick="editCurrentProfile()">✏️ تعديل</button>
+        <button class="delete-btn" onclick="confirmDelete()">🗑 حذف</button>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /app -->
+
+<!-- Delete Modal -->
+<div class="modal-overlay" id="delete-modal">
+  <div class="modal">
+    <h3>🗑 تأكيد الحذف</h3>
+    <p>هل أنت متأكد من حذف هذا البروفيل؟<br>لا يمكن التراجع عن هذه العملية.</p>
+    <div class="modal-btns">
+      <button class="modal-cancel" onclick="closeModal()">إلغاء</button>
+      <button class="modal-confirm" onclick="deleteCurrentProfile()">حذف</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ========== STATE ==========
+let profiles = [];
+let currentProfile = null;
+let editingId = null;
+let pendingImageData = null;
+
+// ========== STORAGE ==========
+function loadProfiles() {
+  try {
+    const raw = localStorage.getItem('alu_profiles');
+    profiles = raw ? JSON.parse(raw) : [];
+  } catch(e) { profiles = []; }
+}
+function saveProfiles() {
+  try { localStorage.setItem('alu_profiles', JSON.stringify(profiles)); } catch(e) {
+    showToast('⚠️ مساحة التخزين ممتلئة', true);
+  }
+}
+
+// ========== DATE ==========
+function formatDate(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString('ar-DZ', {year:'numeric', month:'long', day:'numeric', hour:'2-digit', minute:'2-digit'});
+}
+function updateAutoDate() {
+  document.getElementById('auto-date').textContent = formatDate(new Date().toISOString());
+}
+
+// ========== SCREENS ==========
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0,0);
+}
+
+function showListScreen() {
+  editingId = null;
+  pendingImageData = null;
+  showScreen('screen-list');
+  renderList();
+}
+
+function showAddScreen(id=null) {
+  editingId = id;
+  pendingImageData = null;
+
+  const titleEl = document.getElementById('add-title');
+  const zone = document.getElementById('photo-zone');
+
+  if(id) {
+    const p = profiles.find(x=>x.id===id);
+    document.getElementById('input-name').value = p.name;
+    document.getElementById('input-ref').value = p.ref;
+    document.getElementById('input-notes').value = p.notes || '';
+    titleEl.textContent = 'تعديل البروفيل';
+    if(p.imageData) {
+      setPhotoPreview(p.imageData);
+    } else {
+      resetPhotoZone();
+    }
+  } else {
+    document.getElementById('input-name').value = '';
+    document.getElementById('input-ref').value = '';
+    document.getElementById('input-notes').value = '';
+    titleEl.textContent = 'إضافة بروفيل جديد';
+    resetPhotoZone();
+  }
+  updateAutoDate();
+  showScreen('screen-add');
+}
+
+function showDetailScreen(id) {
+  const p = profiles.find(x=>x.id===id);
+  if(!p) return;
+  currentProfile = p;
+
+  document.getElementById('detail-title').textContent = p.name;
+  document.getElementById('d-name').textContent = p.name;
+  document.getElementById('d-ref').textContent = p.ref;
+  document.getElementById('d-date').textContent = formatDate(p.date);
+
+  const notesRow = document.getElementById('d-notes-row');
+  if(p.notes) {
+    document.getElementById('d-notes').textContent = p.notes;
+    notesRow.style.display = '';
+  } else {
+    notesRow.style.display = 'none';
+  }
+
+  const img = document.getElementById('detail-img');
+  const ph = document.getElementById('detail-img-placeholder');
+  if(p.imageData) {
+    img.src = p.imageData;
+    img.style.display = 'block';
+    ph.style.display = 'none';
+  } else {
+    img.style.display = 'none';
+    ph.style.display = 'flex';
+  }
+
+  showScreen('screen-detail');
+}
+
+// ========== PHOTO HANDLING ==========
+function resetPhotoZone() {
+  const zone = document.getElementById('photo-zone');
+  const overlay = document.getElementById('photo-overlay');
+  zone.classList.remove('has-photo');
+  // remove any existing bg img
+  const existing = zone.querySelector('img.preview-img');
+  if(existing) existing.remove();
+  overlay.style.display = '';
+}
+
+function setPhotoPreview(dataUrl) {
+  const zone = document.getElementById('photo-zone');
+  const overlay = document.getElementById('photo-overlay');
+  zone.classList.add('has-photo');
+  let imgEl = zone.querySelector('img.preview-img');
+  if(!imgEl) {
+    imgEl = document.createElement('img');
+    imgEl.className = 'preview-img';
+    zone.insertBefore(imgEl, overlay);
+  }
+  imgEl.src = dataUrl;
+  overlay.querySelector('.photo-label').textContent = 'اضغط لتغيير الصورة';
+  overlay.querySelector('.photo-icon').textContent = '✏️';
+}
+
+function openCamera() {
+  document.getElementById('camera-input').click();
+}
+function openGallery() {
+  document.getElementById('file-input').click();
+}
+function triggerPhotoMenu() {
+  // on mobile, camera input with capture is fine
+  openCamera();
+}
+
+function handleFileInput(e) {
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    // compress image
+    compressImage(ev.target.result, 800, 0.75, (compressed) => {
+      pendingImageData = compressed;
+      setPhotoPreview(compressed);
+    });
+  };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+}
+
+function compressImage(dataUrl, maxW, quality, cb) {
+  const img = new Image();
+  img.onload = function() {
+    const canvas = document.createElement('canvas');
+    let w = img.width, h = img.height;
+    if(w > maxW) { h = Math.round(h * maxW / w); w = maxW; }
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, w, h);
+    cb(canvas.toDataURL('image/jpeg', quality));
+  };
+  img.src = dataUrl;
+}
+
+// ========== SAVE ==========
+function saveProfile() {
+  const name = document.getElementById('input-name').value.trim();
+  const ref  = document.getElementById('input-ref').value.trim();
+  const notes = document.getElementById('input-notes').value.trim();
+
+  if(!name) { showToast('⚠️ أدخل اسم البروفيل', true); return; }
+  if(!ref)  { showToast('⚠️ أدخل رقم المرجع', true); return; }
+
+  if(editingId) {
+    const idx = profiles.findIndex(x=>x.id===editingId);
+    if(idx !== -1) {
+      profiles[idx].name = name;
+      profiles[idx].ref  = ref;
+      profiles[idx].notes = notes;
+      if(pendingImageData) profiles[idx].imageData = pendingImageData;
+    }
+    showToast('✓ تم تحديث البروفيل');
+  } else {
+    const profile = {
+      id: Date.now().toString(),
+      name, ref, notes,
+      date: new Date().toISOString(),
+      imageData: pendingImageData || null
+    };
+    profiles.unshift(profile);
+    showToast('✓ تم حفظ البروفيل بنجاح');
+  }
+
+  saveProfiles();
+  showListScreen();
+}
+
+// ========== DELETE ==========
+function confirmDelete() {
+  document.getElementById('delete-modal').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('delete-modal').classList.remove('open');
+}
+function deleteCurrentProfile() {
+  if(!currentProfile) return;
+  profiles = profiles.filter(p => p.id !== currentProfile.id);
+  saveProfiles();
+  closeModal();
+  showListScreen();
+  showToast('🗑 تم حذف البروفيل');
+}
+function editCurrentProfile() {
+  if(!currentProfile) return;
+  showAddScreen(currentProfile.id);
+}
+
+// ========== RENDER LIST ==========
+function renderList() {
+  const search = document.getElementById('search-input').value.toLowerCase();
+  const filtered = profiles.filter(p =>
+    p.name.toLowerCase().includes(search) ||
+    p.ref.toLowerCase().includes(search)
+  );
+
+  const container = document.getElementById('list-content');
+  const empty = document.getElementById('empty-state');
+  const badge = document.getElementById('count-badge');
+
+  badge.textContent = profiles.length + ' بروفيل';
+
+  if(profiles.length === 0) {
+    container.style.display = 'none';
+    empty.style.display = 'flex';
+    return;
+  }
+
+  empty.style.display = 'none';
+  container.style.display = '';
+
+  container.innerHTML = filtered.map(p => `
+    <div class="profile-card" onclick="showDetailScreen('${p.id}')">
+      ${p.imageData
+        ? `<img class="card-img" src="${p.imageData}" loading="lazy">`
+        : `<div class="card-img-placeholder">⬡</div>`
+      }
+      <div class="card-info">
+        <div class="card-name">${escHtml(p.name)}</div>
+        <div class="card-ref"># ${escHtml(p.ref)}</div>
+        <div class="card-date">📅 ${formatDate(p.date)}</div>
+      </div>
+      ${p.notes ? `<span class="card-notes-badge">📝 ملاحظات</span>` : ''}
+      <span class="card-arrow">‹</span>
+    </div>
+  `).join('');
+
+  if(filtered.length === 0 && search) {
+    container.innerHTML = `
+      <div style="text-align:center;padding:40px 20px;color:var(--text2);">
+        <div style="font-size:40px;margin-bottom:12px">🔍</div>
+        <div>لا توجد نتائج لـ "<strong>${escHtml(search)}</strong>"</div>
+      </div>
+    `;
+  }
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ========== EXPORT TO EXCEL ==========
+function exportToExcel() {
+  if(profiles.length === 0) {
+    showToast('⚠️ لا توجد بروفيلات للتصدير', true);
+    return;
+  }
+
+  showToast('⌛ جاري إنشاء الملف...');
+
+  setTimeout(() => {
+    try {
+      // بيانات الجدول بدون الصور
+      const rows = profiles.map((p, i) => ({
+        'رقم': i + 1,
+        'اسم البروفيل': p.name,
+        'رقم المرجع': p.ref,
+        'ملاحظات الجودة': p.notes || '',
+        'تاريخ الإضافة': new Date(p.date).toLocaleDateString('ar-DZ', {year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}),
+        'صورة': p.imageData ? '✅ محفوظة' : '❌ لا يوجد'
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(rows);
+
+      // عرض الأعمدة
+      ws['!cols'] = [
+        {wch:5},   // رقم
+        {wch:25},  // اسم
+        {wch:18},  // مرجع
+        {wch:35},  // ملاحظات
+        {wch:28},  // تاريخ
+        {wch:12}   // صورة
+      ];
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'بروفيلات الألمنيوم');
+
+      // اسم الملف مع التاريخ
+      const today = new Date().toISOString().split('T')[0];
+      const filename = 'بروفيلات-الجودة-' + today + '.xlsx';
+
+      XLSX.writeFile(wb, filename);
+      showToast('✅ تم تصدير ' + profiles.length + ' بروفيل بنجاح');
+    } catch(e) {
+      showToast('⚠️ خطأ في التصدير: ' + e.message, true);
+    }
+  }, 300);
+}
+
+// ========== TOAST ==========
+function showToast(msg, isError=false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast' + (isError ? ' error' : '');
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2500);
+}
+
+// ========== INSTALL BANNER ==========
+function checkInstall() {
+  const isIOS = /iphone|ipad|ipod/.test(navigator.userAgent.toLowerCase());
+  const isStandalone = window.navigator.standalone === true;
+  const dismissed = localStorage.getItem('install_dismissed');
+  if(isIOS && !isStandalone && !dismissed) {
+    document.getElementById('install-banner').style.display = 'flex';
+  }
+}
+document.querySelector('.install-close')?.addEventListener('click', ()=>{
+  localStorage.setItem('install_dismissed','1');
+});
+
+// ========== INIT ==========
+document.getElementById('camera-input').addEventListener('change', handleFileInput);
+document.getElementById('file-input').addEventListener('change', handleFileInput);
+document.getElementById('search-input').addEventListener('input', renderList);
+
+loadProfiles();
+renderList();
+checkInstall();
+updateAutoDate();
+
+if('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
